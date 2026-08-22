@@ -1,10 +1,10 @@
 `timescale 1ns / 1ps
 
-module Adder #(parameter width=32)(IN1, IN2, OUT);
+module Adder #(parameter Width = 32)(OperandA, OperandB, Result);
 
-    input [width-1:0] IN1, IN2;
-    output [width-1:0] OUT;
-    assign OUT = IN1 + IN2;
+    input [Width-1:0] OperandA, OperandB;
+    output [Width-1:0] Result;
+
+    assign Result = OperandA + OperandB;
 
 endmodule
-
