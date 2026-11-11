@@ -1,8 +1,8 @@
-# RoSCore · V7 · Base configurable
+# RoSCore · V7 03 · Zbb
 
-La comparación entre dos implementaciones requiere conocer tanto las operaciones habilitadas como los recursos que se generaron en el circuito. Para ello se separó la selección de las extensiones M y Zba del número de vías físicas. De esta manera se puede modificar una característica y mantener las demás condiciones de la configuración durante la comparación.
+Al incorporar la extensión Zbb, operaciones como contar los unos de una palabra o determinar la cantidad de ceros que preceden al primer uno pueden realizarse directamente en el procesador. La selección de esta extensión es independiente de M y Zba. Al combinar las ocho selecciones de instrucciones con una o dos vías físicas se obtienen los dieciséis perfiles incluidos en la revisión configurable.
 
-El procesador se estudia a partir de los archivos disponibles en esta etapa. Para seguir las conexiones con la memoria y los periféricos se puede consultar el sistema correspondiente. El archivo [**ROSCoreRV32IDualIssue.v**](rtl/Core/ROSCoreRV32IDualIssue.v) permite localizar el procesador en este conjunto de 13 archivos RTL.
+El procesador se estudia a partir de los archivos disponibles en esta etapa. Para seguir las conexiones con la memoria y los periféricos se puede consultar el sistema correspondiente. El archivo [**ROSCoreRV32IDualIssue.v**](rtl/Core/ROSCoreRV32IDualIssue.v) permite localizar el procesador en este conjunto de 15 archivos RTL.
 
 ## Procedencia
 
