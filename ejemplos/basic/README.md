@@ -18,7 +18,7 @@ flowchart LR
 
 ## Seguir una instrucción
 
-Desde la raíz, ejecuta `make test` con Make e Icarus Verilog. El [banco de pruebas](sim/DemoTB.sv) verifica el registro de salida y la dirección final del programa. La salida esperada es `PASS RV32I x10=55`.
+Desde esta carpeta, ejecuta `make test` con Make e Icarus Verilog. El [banco de pruebas](sim/DemoTB.sv) verifica el registro de salida y la dirección final del programa. La salida esperada es `PASS RV32I x10=55`.
 
 1. El [programa de seis instrucciones](sim/suma.mem) inicializa el acumulador y el contador.
 2. [BasicRV32I](rtl/BasicRV32I.v) toma los operandos del [banco de registros](rtl/RegisterBank.v) y dirige el resultado de la [ALU](rtl/ALU.v) a la escritura.
@@ -37,4 +37,4 @@ Para probar una variante, cambia `00a00093` por `00500093` en el programa y el v
 
 Esta demostración corresponde al núcleo básico. No pretende certificar conformidad completa con la ISA ni validar el acceso a RAM en placa. La conexión al puerto de la memoria de instrucciones hace explícitos los diez bits bajos del PC que usaba la versión histórica. El ejemplo se mantiene en ese rango.
 
-Diseño de Rosnnel Moncada. [Estudio personal gratuito y condiciones de uso](LICENSE). Docencia institucional sujeta a autorización de pago y permisos comerciales por separado.
+Diseño de Rosnnel Moncada. [Estudio personal gratuito y condiciones de uso](../../LICENSE). Docencia institucional sujeta a autorización de pago y permisos comerciales por separado.
