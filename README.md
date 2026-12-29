@@ -1,11 +1,7 @@
-# RoSCore · ROSSoC RV32I DSP
+# RoSCore · RoSoC V4
 
-Al realizar el procesamiento de una señal se presentan operaciones que deben repetirse para cada una de las muestras adquiridas. Una alternativa consiste en implementar parte de estas operaciones en hardware y permitir que el procesador configure el circuito mediante el bus de periféricos. Esta revisión conserva las rutas de acceso a las instrucciones y a los datos por separado e incorpora el tratamiento de excepciones síncronas.
+La descripción del procesador utilizada en la variante de procesamiento de señales se incorporó en una plataforma con periféricos de control. Como se conserva el módulo superior del procesador, es posible seguir una operación de escritura desde el cálculo de la dirección hasta el dispositivo que recibe el dato y determinar qué parte de la transferencia depende de la interconexión.
 
-El procesador se estudia a partir de los archivos disponibles en esta etapa. Para seguir las conexiones con la memoria y los periféricos se puede consultar el sistema correspondiente. El archivo [**ROSCoreRV32I.v**](rtl/Core/ROSCoreRV32I.v) permite localizar el procesador en este conjunto de 11 archivos RTL.
+Esta revisión utiliza los mismos archivos RTL de la [etapa precedente](https://github.com/Rosnnel/RoSCore/tree/historia/dsp). Al reconstruir la serie se dejó constancia de la equivalencia en lugar de repetir los archivos.
 
-## Procedencia
-
-La referencia del 2026-08-22 corresponde a una copia conservada. La documentación y la organización por módulos se incorporaron al reconstruir el historial. Esta etiqueta sirve para estudiar las diferencias entre descripciones. Las pruebas reproducibles se encuentran en la [edición V7.03](https://github.com/Rosnnel/RoSCore/tree/main).
-
-[Etapas de diseño](https://github.com/Rosnnel/RoSCore/blob/main/HISTORIA.md) · [Condiciones de uso](LICENSE). Los permisos anteriores sobre módulos publicados de manera independiente conservan su alcance.
+[Historia de las versiones](https://github.com/Rosnnel/RoSCore/blob/main/HISTORIA.md) · [Condiciones de uso](LICENSE)
