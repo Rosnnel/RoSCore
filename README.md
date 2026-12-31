@@ -1,16 +1,28 @@
 # RoSCore V7.03
 
-RoSCore es un procesador RISC-V parametrizable y configurable que permite explorar la arquitectura de computadores. Su núcleo de 32 bits está descrito en Verilog y se puede simular e implementar en una FPGA con una o dos vías de ejecución.
+RoSCore es un procesador RISC-V parametrizable y configurable que permite explorar la arquitectura de computadores. La versión 7.03 implementa el conjunto base de instrucciones para enteros de 32 bits **RV32I**. Sobre esta base se pueden habilitar de manera independiente las extensiones **M** para multiplicación y división, **Zba** para el cálculo de direcciones y **Zbb** para la manipulación de bits. El núcleo está descrito en Verilog y cuenta con cuatro etapas de segmentación y una o dos vías de ejecución.
 
-Desarrollé RoSCore con el propósito de estudiar la relación que existe entre las instrucciones que conforman un programa y las unidades funcionales que intervienen en su ejecución. Al disponer de la [descripción del procesador](rtl/Core/ROSCoreRV32IDualIssue.v) se puede seguir el recorrido de los datos entre estas unidades y determinar en qué ciclo de reloj se dispone del resultado de cada operación.
+## Extensiones del procesador
 
-Una de las posibilidades que ofrece la versión 7.03 es ejecutar un mismo programa en dos configuraciones del procesador conservando el conjunto de instrucciones. Al habilitar la segunda vía se puede observar cuáles instrucciones se ejecutan simultáneamente y en qué casos, aun disponiendo de dos unidades aritméticas, se requiere el resultado de una operación para iniciar la siguiente.
+Supóngase que se almacenan en memoria las muestras de una señal y que cada una ocupa cuatro bytes. Para calcular la dirección de la muestra de índice `i` se debe multiplicar `i` por cuatro y sumar el resultado a la dirección inicial del arreglo. Con RV32I se requieren dos instrucciones, una de desplazamiento y una de suma. Al habilitar Zba, ambas operaciones se realizan mediante una sola instrucción, denominada `sh2add`.
 
-## Arquitectura del procesador
+La siguiente tabla relaciona cada extensión con el parámetro que permite habilitarla en el [procesador](rtl/Core/ROSCoreRV32IDualIssue.v) y con las operaciones que incorpora.
 
-Para el desarrollo de RoSCore se tomó como base RV32I, el conjunto de instrucciones de RISC-V para el procesamiento de números enteros de 32 bits. La arquitectura del conjunto de instrucciones establece, por ejemplo, qué operación debe realizar el procesador al interpretar una instrucción de suma y en cuál de sus registros se debe almacenar el resultado. La forma de organizar los circuitos para efectuar dicha operación corresponde al diseño de la microarquitectura.
+| Extensión | Parámetro en Verilog | Operaciones e instrucciones |
+|---|---|---|
+| [M](rtl/Core/MulDivUnit.v) | `EnableM` | Multiplicación, división y cálculo del residuo para enteros con y sin signo. Entre sus instrucciones se encuentran `mul`, `div`, `divu` y `rem`. |
+| [Zba](rtl/Core/BitManipUnit.v) | `EnableZba` | Cálculo de direcciones mediante el desplazamiento de un índice y la suma de una dirección base. `sh1add`, `sh2add` y `sh3add` permiten trabajar con elementos de 2, 4 y 8 bytes, respectivamente. |
+| [Zbb](rtl/Core/BitManipBasicUnit.v) | `EnableZbb` | Manipulación de bits, rotaciones, conteo de ceros y unos, extensión de signo y selección de mínimos y máximos. Por ejemplo, `cpop` cuenta los bits cuyo valor es uno y `clz` cuenta los ceros a partir del bit más significativo. |
 
-En la versión 7 de RoSCore el procesamiento de las instrucciones se distribuyó en cuatro etapas. En la figura se puede observar que, después de la decodificación, se dispone de dos vías de ejecución que comparten el [banco de registros](rtl/Core/DualIssueRegisterFile.v).
+Las tres extensiones dan lugar a ocho combinaciones, incluyendo la configuración que utiliza únicamente RV32I. Para cada combinación, el parámetro `PhysicalLanes` permite seleccionar una o dos vías de ejecución. De esta manera se obtienen los [dieciséis perfiles de configuración](configs/) disponibles en esta versión.
+
+En la configuración de dos vías, los parámetros `ZbaSecondLane` y `ZbbSecondLane` permiten seleccionar por separado cuáles de estas dos extensiones, una vez habilitadas en el núcleo, se implementan también en la vía secundaria. La unidad de multiplicación y división se encuentra en la vía principal.
+
+## Arquitectura de RoSCore V7.03
+
+La selección de las extensiones y la cantidad de vías de ejecución permiten estudiar dos aspectos diferentes del diseño del procesador. Al habilitar Zba cambia el número de instrucciones que se requieren para calcular la dirección de una muestra. Por otra parte, al pasar de una vía a dos se puede conservar el mismo programa y estudiar cuáles de sus instrucciones se pueden ejecutar simultáneamente.
+
+En la figura se presenta la configuración de dos vías. Ambas comparten el [banco de registros](rtl/Core/DualIssueRegisterFile.v) y las cuatro etapas de procesamiento de las instrucciones.
 
 ```mermaid
 flowchart LR
@@ -47,13 +59,20 @@ Si previamente se almacena el valor 30 en `x4` y se sustituye la segunda instruc
 
 Las dos vías de RoSCore son asimétricas. Los accesos a memoria y las operaciones de multiplicación y división se realizan en la vía principal. La vía secundaria admite operaciones enteras y determinados saltos condicionales. Para establecer si una pareja de instrucciones se puede emitir en un mismo ciclo se verifica, además de las dependencias, que la segunda operación se pueda realizar en dicha vía.
 
-## Configuración del conjunto de instrucciones
+Cuando los datos del ejemplo corresponden a tres muestras de una señal, se puede utilizar la extensión M para calcular su promedio. Si en `x6` se tiene la suma de las muestras y en `x7` se almacena el valor tres, al ejecutar `div x8, x6, x7` se obtiene el cociente entero 20 en `x8`. En [RoSoC V7.03](https://github.com/Rosnnel/RoSoC) se utiliza este resultado para controlar una salida del puerto digital.
 
-La revisión 03 permite habilitar de manera independiente tres extensiones de RISC-V. La extensión M incorpora la [unidad de multiplicación y división](rtl/Core/MulDivUnit.v). Si los tres datos del ejemplo corresponden a muestras de una señal y se desea calcular su promedio, basta con almacenar el valor tres en `x7` y ejecutar `div x8, x6, x7`. En `x8` se obtiene el valor 20.
+## Generación de un procesador a partir de un perfil
 
-Cuando las muestras se almacenan consecutivamente en memoria, para determinar la dirección de una de ellas se debe tener en cuenta el número de bytes que ocupa cada dato. Para datos de cuatro bytes, por ejemplo, se desplaza el índice dos posiciones a la izquierda y se suma a la dirección inicial. La extensión [Zba](rtl/Core/BitManipUnit.v) permite efectuar ambas operaciones mediante una misma instrucción. Por su parte, [Zbb](rtl/Core/BitManipBasicUnit.v) incorpora operaciones de manipulación de bits, entre ellas las rotaciones y el conteo de los bits cuyo valor es uno.
+El [perfil de dos vías con M, Zba y Zbb](configs/rv32im_zba_zbb_dual.json) habilita las tres extensiones y permite ejecutar las instrucciones de Zba y Zbb en ambas vías. Para generar el circuito se requiere Python 3.10 o posterior. Desde la raíz del repositorio se ejecutan los siguientes comandos.
 
-De la selección de estas tres extensiones se obtienen ocho combinaciones. Para cada una de ellas se dispone de una configuración de una vía y otra de dos vías, lo cual da lugar a los [dieciséis perfiles de RoSCore](configs/).
+```sh
+python3 tools/configure.py configs/rv32im_zba_zbb_dual.json --output builds/ejemplo
+python3 tools/configure.py --verify builds/ejemplo
+```
+
+El primer comando genera el módulo `RoSCoreConfigured.v`, la lista de fuentes, las opciones de compilación y el registro de la configuración en un directorio nuevo. El segundo comprueba que los archivos y los parámetros correspondan al perfil seleccionado. En esta configuración, la opción de compilación es `-march=rv32im_zba_zbb`.
+
+Para comparar las dos arquitecturas se puede repetir el procedimiento utilizando el [perfil de una vía con las mismas extensiones](configs/rv32im_zba_zbb_scalar.json) y un directorio de salida diferente. En ambos casos se conserva el conjunto de instrucciones. Si se instancia directamente el módulo original, los valores por defecto habilitan M y Zba y mantienen Zbb deshabilitada.
 
 ## Simulación y verificación
 
@@ -61,26 +80,21 @@ En simulación se puede determinar en qué ciclo finaliza cada instrucción obse
 
 En este repositorio se incluyen cinco bancos de prueba. Uno de ellos permite observar [cómo se completa una operación de multiplicación o división cuando hay un acceso anterior a memoria pendiente](tb/Core/MulDivBackpressureTB.v). La [prueba de la unidad aritmética de la extensión M](tb/Core/MulDivUnitTB.v) comprende 8.800 operaciones y 37 cancelaciones por reinicio. Para [Zbb](tb/Core/RV32ZbbUnitTB.v) se verifican 9.720 vectores y 65.536 codificaciones, incluyendo la respuesta del decodificador al deshabilitar la extensión.
 
-Para ejecutar las pruebas se requieren Python 3.10 o posterior, Make e Icarus Verilog con `vvp`. Desde la raíz del repositorio se ejecuta el siguiente comando.
+Para las simulaciones se requieren Make e Icarus Verilog con `vvp`. El comando `make test` ejecuta los cinco bancos y `make matrix` comprueba la elaboración de los dieciséis perfiles. El siguiente comando reúne ambas verificaciones y ejecuta además el ejemplo incluido en el repositorio.
 
 ```sh
 make verify
 ```
 
-Con `make verify` se ejecutan los cinco bancos, se comprueban las conexiones y los parámetros de los dieciséis perfiles y se simula el [primer procesador RV32I](ejemplos/basic/README.md). Para realizar las dos primeras verificaciones por separado se utilizan `make test` y `make matrix`, respectivamente.
+La elaboración permite comprobar los parámetros y las conexiones. La frecuencia máxima de operación se determina al implementar la configuración seleccionada en la FPGA.
 
-Para generar el procesador de dos vías con las tres extensiones habilitadas se utiliza el [perfil RV32IM con Zba y Zbb](configs/rv32im_zba_zbb_dual.json).
+La etiqueta `v7.03` identifica la revisión del núcleo que se utiliza en [RoSoC](https://github.com/Rosnnel/RoSoC). Los catorce módulos y la cabecera de eventos que comparten ambos proyectos se pueden comprobar mediante [NUCLEO.sha256](NUCLEO.sha256), ejecutando `shasum -a 256 -c NUCLEO.sha256` en macOS o `sha256sum -c NUCLEO.sha256` en Linux.
 
-```sh
-python3 tools/configure.py configs/rv32im_zba_zbb_dual.json --output builds/ejemplo
-python3 tools/configure.py --verify builds/ejemplo
-```
+## Versiones anteriores
 
-Se debe indicar un directorio de salida nuevo. Allí se generan el módulo `RoSCoreConfigured.v`, la lista de fuentes, las opciones de compilación y el registro de la configuración. El parámetro `EnableZbb` del módulo original vale cero por defecto. El perfil del ejemplo lo habilita. La frecuencia máxima de operación se determina al implementar el circuito en la FPGA seleccionada.
+La revisión 7.02 incorpora Zba y la 7.01 incluye las operaciones de multiplicación y división de la extensión M. En la serie 7.00 se puede seguir la incorporación de la segunda vía de ejecución. La [historia de RoSCore](HISTORIA.md) reúne las descripciones de cada etapa y permite compararlas con la versión actual.
 
-## Versiones de RoSCore
-
-En la [historia del procesador](HISTORIA.md) se pueden consultar las descripciones conservadas desde el primer RV32I hasta la versión configurable. La etiqueta `v7.03` identifica la revisión utilizada en [RoSoC](https://github.com/Rosnnel/RoSoC). Los catorce módulos y la cabecera de eventos que comparten ambos proyectos se pueden comprobar mediante [NUCLEO.sha256](NUCLEO.sha256), ejecutando `shasum -a 256 -c NUCLEO.sha256` en macOS o `sha256sum -c NUCLEO.sha256` en Linux.
+Inicié el desarrollo de RoSCore en agosto de 2025. La primera descripción que conservo corresponde a febrero de 2026. En el [ejemplo de BasicRV32I](ejemplos/basic/README.md), incluido en `make verify`, se puede seguir la ejecución de un programa de seis instrucciones que suma los números enteros de 1 a 10.
 
 [Portafolio de proyectos](https://github.com/Rosnnel/Portafolio)
 
