@@ -1,39 +1,16 @@
-# RoSCore V7 · Procesador RISC-V configurable
+# RoSCore V7.03
 
-Al analizar una señal a partir de las muestras adquiridas durante un intervalo de tiempo, inicialmente puede ser de interés calcular su valor promedio. Si posteriormente se desea conocer el valor máximo que alcanzó la señal durante ese mismo intervalo, se pueden utilizar las muestras que ya se tienen almacenadas.
+RoSCore es un procesador RISC-V parametrizable y configurable que permite explorar la arquitectura de computadores. Su núcleo de 32 bits está descrito en Verilog y se puede simular e implementar en una FPGA con una o dos vías de ejecución.
 
-Para calcular el promedio se suman los valores de las muestras y se divide el resultado entre el número de muestras adquiridas. Para determinar el valor máximo se compara cada muestra con el mayor valor encontrado hasta el momento. Aunque en ambos casos se dispone de los mismos datos, el procedimiento que se debe seguir es diferente. Al diseñar un sistema digital para realizar estos cálculos surge entonces la necesidad de poder cambiar las operaciones y el orden en que se realizan sin tener que modificar las conexiones del circuito.
+Desarrollé RoSCore con el propósito de estudiar la relación que existe entre las instrucciones que conforman un programa y las unidades funcionales que intervienen en su ejecución. Al disponer de la [descripción del procesador](rtl/Core/ROSCoreRV32IDualIssue.v) se puede seguir el recorrido de los datos entre estas unidades y determinar en qué ciclo de reloj se dispone del resultado de cada operación.
 
-Una forma de lograrlo consiste en indicar mediante una combinación de bits qué operación se desea realizar, de dónde se deben tomar los datos y dónde se debe almacenar el resultado. A esta combinación de bits se le denomina instrucción. La secuencia de instrucciones que se almacena en una memoria para realizar un procedimiento constituye un programa. El **procesador** es el circuito digital encargado de leer, interpretar y ejecutar estas instrucciones.
+Una de las posibilidades que ofrece la versión 7.03 es ejecutar un mismo programa en dos configuraciones del procesador conservando el conjunto de instrucciones. Al habilitar la segunda vía se puede observar cuáles instrucciones se ejecutan simultáneamente y en qué casos, aun disponiendo de dos unidades aritméticas, se requiere el resultado de una operación para iniciar la siguiente.
 
-Una de las dificultades que se presentan al estudiar el funcionamiento de un procesador es establecer la relación entre las instrucciones que conforman un programa y los circuitos que intervienen en su ejecución. Al efectuar una suma, por ejemplo, se puede comprobar fácilmente si el resultado obtenido es correcto. Sin embargo, el valor de la suma por sí solo no permite determinar en qué instante se leyeron los datos ni cuándo se pudo utilizar el resultado en la siguiente operación.
+## Arquitectura del procesador
 
-[RoSCore](rtl/Core/ROSCoreRV32IDualIssue.v) es un procesador RISC-V desarrollado para estudiar esta relación. Para ello se utilizó Verilog, un lenguaje de descripción de hardware que permite representar el funcionamiento de los circuitos y las conexiones entre ellos. A partir de esta descripción es posible observar en simulación lo que ocurre durante cada ciclo de reloj, modificar la organización interna del procesador e implementarlo en un dispositivo de lógica programable (FPGA).
+Para el desarrollo de RoSCore se tomó como base RV32I, el conjunto de instrucciones de RISC-V para el procesamiento de números enteros de 32 bits. La arquitectura del conjunto de instrucciones establece, por ejemplo, qué operación debe realizar el procesador al interpretar una instrucción de suma y en cuál de sus registros se debe almacenar el resultado. La forma de organizar los circuitos para efectuar dicha operación corresponde al diseño de la microarquitectura.
 
-## De la operación aritmética a las instrucciones del programa
-
-Supóngase que se desea calcular el promedio de tres muestras cuyos valores son 10, 20 y 30. Si se dispone de un sumador de dos entradas, se suman inicialmente las dos primeras muestras y al resultado obtenido se le adiciona la tercera. Se requiere entonces conservar, además de los datos iniciales, el resultado de la primera operación.
-
-Para almacenar temporalmente estos valores el procesador dispone de un conjunto de registros. La forma de indicar cuáles de ellos se deben leer, qué operación se va a realizar y en cuál se debe escribir el resultado hace parte de la arquitectura del conjunto de instrucciones. En RoSCore se tomó como base RV32I, el conjunto de instrucciones de RISC-V para operaciones con enteros de 32 bits.
-
-Si las muestras se encuentran almacenadas en los registros `x1`, `x2` y `x3`, respectivamente, la suma se puede realizar mediante las siguientes instrucciones, escritas en lenguaje ensamblador.
-
-```asm
-add x5, x1, x2
-add x6, x5, x3
-```
-
-En la primera instrucción, `add` indica que se debe realizar una suma. El primer registro que aparece a continuación es el de destino y los otros dos contienen los datos que se van a sumar. Al decodificar la instrucción se seleccionan los registros `x1` y `x2` para que el [banco de registros](rtl/Core/DualIssueRegisterFile.v) suministre sus contenidos a la [unidad aritmética y lógica](rtl/Core/ALU.v), en la cual se realiza la suma. Una vez se habilita la escritura, en el flanco activo del reloj se almacena el valor 30 en `x5`.
-
-En la segunda instrucción, `x5` pasa de ser el registro de destino a ser uno de los registros de origen. Al sumar su contenido con el de `x3` se obtiene 60 en `x6`. Este valor corresponde a la suma de las muestras. Para obtener el promedio, que en este caso es 20, todavía se requiere dividir por tres.
-
-Al seguir las dos instrucciones en el orden en que se escribieron se da por hecho que el resultado de la primera estará disponible cuando se ejecute la segunda. Conviene examinar qué ocurre con esta condición al distribuir la ejecución de las instrucciones en varias etapas.
-
-## Segmentación del procesador
-
-Mientras la unidad aritmética realiza una suma, la memoria de instrucciones puede suministrar una nueva instrucción. Para aprovechar esta posibilidad se divide el procesamiento de las instrucciones en etapas y se utilizan registros para conservar la información que se transfiere de una etapa a la siguiente. A esta forma de organizar el circuito se le conoce como segmentación o *pipeline*.
-
-En RoSCore V7 se utilizan cuatro etapas. La figura muestra el recorrido de una instrucción desde su búsqueda en memoria (IF) y su decodificación (ID) hasta la ejecución de la operación (EX). En la cuarta etapa (MEM/WB) se completa el acceso a la memoria de datos cuando se requiere y se realiza la escritura del resultado en el registro de destino cuando la instrucción así lo indica.
+En la versión 7 de RoSCore el procesamiento de las instrucciones se distribuyó en cuatro etapas. En la figura se puede observar que, después de la decodificación, se dispone de dos vías de ejecución que comparten el [banco de registros](rtl/Core/DualIssueRegisterFile.v).
 
 ```mermaid
 flowchart LR
@@ -47,61 +24,64 @@ flowchart LR
     R --> D
 ```
 
-En el caso de las dos sumas, el resultado de la primera puede estar disponible a la salida de una etapa aun cuando todavía no se haya escrito en el banco de registros. Mediante un selector se toma este resultado y se suministra directamente a la entrada de la unidad que realiza la segunda suma. Este mecanismo, denominado *forwarding*, permite utilizar el dato sin esperar a que se escriba y se lea nuevamente del banco de registros.
+Durante la búsqueda (IF) se solicita a la memoria la lectura de dos instrucciones consecutivas. En la decodificación (ID) se identifica la operación que se debe realizar y se seleccionan los registros que contienen los datos de entrada, denominados operandos. Una vez se dispone de estos datos se realiza la operación en la etapa de ejecución (EX). En la última etapa (MEM/WB) se completa el acceso a la memoria de datos y se escribe el resultado en el registro de destino, según lo requiera la instrucción.
 
-## Ejecución de dos instrucciones en un mismo ciclo
+Al separar las etapas mediante registros, mientras se realiza una operación en la [unidad aritmética y lógica](rtl/Core/ALU.v) se puede decodificar la siguiente instrucción. A esta organización del procesador se le conoce como segmentación o *pipeline*. La incorporación de una segunda vía permite, además, que dos instrucciones se encuentren en la etapa de ejecución durante un mismo ciclo de reloj.
 
-Al segmentar el procesador se puede decodificar una instrucción mientras se ejecuta la suma indicada por la anterior. Para realizar dos sumas en el mismo ciclo de reloj se requiere disponer además de un segundo sumador y suministrarle sus dos operandos. En la configuración de dos vías de RoSCore se dispone de ambos sumadores. Conviene entonces retomar las dos instrucciones del ejemplo para determinar si se pueden utilizar simultáneamente.
+## Emisión de instrucciones y dependencias de datos
 
-Si se enviaran simultáneamente a las dos vías, en el instante en que se requieren los operandos de la segunda suma aún se estaría calculando el valor de `x5`. Por esta razón, el circuito que detecta las dependencias permite que pase inicialmente a ejecución solo la primera instrucción. A este paso de una instrucción a la etapa de ejecución se le denomina emisión.
+Para estudiar la diferencia entre ambas configuraciones se pueden utilizar dos instrucciones de suma. Supóngase que en los registros `x1`, `x2` y `x3` se almacenaron los valores 10, 20 y 30, respectivamente.
 
-Si se reemplaza la segunda instrucción por `add x6, x4, x3`, las dos sumas se pueden emitir en el mismo ciclo siempre que los operandos estén disponibles. Al asignar previamente el valor 30 a `x4` se obtiene el mismo resultado numérico del ejemplo. La diferencia radica en que ahora el dato se encuentra disponible desde antes de iniciar la primera suma.
+```asm
+add x5, x1, x2
+add x6, x5, x3
+```
 
-La memoria suministra las instrucciones por parejas, mientras que la cantidad de instrucciones emitidas puede variar de un ciclo a otro. Para conservar las que están pendientes se utiliza una cola de cuatro posiciones. Cuando se emite únicamente la primera de las dos instrucciones, la segunda queda al inicio de la cola para la siguiente evaluación.
+La primera instrucción suma los contenidos de `x1` y `x2` y almacena el resultado en `x5`. En la segunda instrucción, el registro `x5` aparece como uno de los operandos. Por lo tanto, para obtener 60 en `x6` se requiere que el valor utilizado en la segunda suma sea el 30 que se acaba de calcular.
 
-Las dos vías cumplen funciones diferentes. Los accesos a memoria y las operaciones de la [unidad de multiplicación y división](rtl/Core/MulDivUnit.v) se realizan por la vía principal. La secundaria admite operaciones enteras compatibles y determinados saltos condicionales. Las instrucciones finalizan en el orden establecido por el programa. En simulación se puede identificar este último evento, denominado retiro, mediante las señales `CommitValid` y `CommitValidSecond`, junto con la dirección y la instrucción correspondiente a cada vía. En el ejemplo, la modificación del registro de origen de la segunda suma permite comparar el retiro de las dos instrucciones en ciclos diferentes con su retiro en un mismo ciclo.
+Aunque se dispone de dos sumadores, en el instante en que se suministran los operandos al primero aún se desconoce el resultado que requiere el segundo. Al detectar esta dependencia, el procesador envía inicialmente a ejecución la primera instrucción. A esta operación de seleccionar y enviar una instrucción a ejecución se le denomina emisión.
 
-## Configuración de RoSCore V7.03
+La memoria puede entregar dos instrucciones aun cuando se emita una sola. Para conservar las instrucciones pendientes se utiliza una cola de cuatro posiciones. En el ejemplo, la segunda suma queda al inicio de la cola. Una vez se dispone del resultado de la primera, se puede tomar directamente de la salida de la etapa anterior y utilizarlo como operando sin esperar a que se escriba y se lea nuevamente del banco de registros. Este mecanismo se conoce como *forwarding*.
 
-El número de vías establece el máximo de instrucciones que se pueden emitir simultáneamente. Por otra parte, las operaciones que se pueden especificar en el programa dependen del conjunto de instrucciones seleccionado. En la revisión 03 se pueden habilitar de manera independiente tres extensiones de RV32I.
+Si previamente se almacena el valor 30 en `x4` y se sustituye la segunda instrucción por `add x6, x4, x3`, se obtiene el mismo resultado en `x6`. En este caso ambos sumadores disponen de sus operandos desde el inicio y las dos instrucciones pueden emitirse simultáneamente.
 
-La extensión M incorpora las operaciones de multiplicación y división. Si se habilita esta extensión y se almacena el valor tres en `x7`, la instrucción `div x8, x6, x7` permite completar el cálculo del promedio del ejemplo. Al finalizar la división se obtiene 20 en `x8`.
+Las dos vías de RoSCore son asimétricas. Los accesos a memoria y las operaciones de multiplicación y división se realizan en la vía principal. La vía secundaria admite operaciones enteras y determinados saltos condicionales. Para establecer si una pareja de instrucciones se puede emitir en un mismo ciclo se verifica, además de las dependencias, que la segunda operación se pueda realizar en dicha vía.
 
-Si se almacenan las muestras en posiciones consecutivas de memoria y cada muestra ocupa cuatro bytes, para calcular la dirección de una de ellas se requiere multiplicar su índice por cuatro y sumarlo a la dirección inicial del arreglo. La extensión [Zba](rtl/Core/BitManipUnit.v) permite realizar el desplazamiento de dos posiciones y la suma mediante una sola instrucción. La extensión [Zbb](rtl/Core/BitManipBasicUnit.v) incorpora operaciones de manipulación de bits, entre ellas el conteo de los bits cuyo valor es uno.
+## Configuración del conjunto de instrucciones
 
-Con las tres extensiones se obtienen ocho combinaciones. Cada una de ellas se puede implementar con una vía de ejecución o con dos. Los [dieciséis perfiles de configuración](configs/) permiten comparar, por ejemplo, dos procesadores que ejecutan el mismo programa y difieren únicamente en el número de vías.
+La revisión 03 permite habilitar de manera independiente tres extensiones de RISC-V. La extensión M incorpora la [unidad de multiplicación y división](rtl/Core/MulDivUnit.v). Si los tres datos del ejemplo corresponden a muestras de una señal y se desea calcular su promedio, basta con almacenar el valor tres en `x7` y ejecutar `div x8, x6, x7`. En `x8` se obtiene el valor 20.
 
-## Verificación del procesador
+Cuando las muestras se almacenan consecutivamente en memoria, para determinar la dirección de una de ellas se debe tener en cuenta el número de bytes que ocupa cada dato. Para datos de cuatro bytes, por ejemplo, se desplaza el índice dos posiciones a la izquierda y se suma a la dirección inicial. La extensión [Zba](rtl/Core/BitManipUnit.v) permite efectuar ambas operaciones mediante una misma instrucción. Por su parte, [Zbb](rtl/Core/BitManipBasicUnit.v) incorpora operaciones de manipulación de bits, entre ellas las rotaciones y el conteo de los bits cuyo valor es uno.
 
-Para comprobar que una instrucción se ejecute correctamente se requiere verificar tanto el valor obtenido como el momento en que se permite utilizarlo. El [banco de pruebas de las esperas de memoria](tb/Core/MulDivBackpressureTB.v) permite observar qué sucede cuando se está realizando una multiplicación o una división y aún se encuentra pendiente la respuesta de un acceso anterior a memoria.
+De la selección de estas tres extensiones se obtienen ocho combinaciones. Para cada una de ellas se dispone de una configuración de una vía y otra de dos vías, lo cual da lugar a los [dieciséis perfiles de RoSCore](configs/).
 
-La [prueba aritmética](tb/Core/MulDivUnitTB.v) comprende 8.800 operaciones y 37 cancelaciones por reinicio. En el [banco de Zbb](tb/Core/RV32ZbbUnitTB.v) se comprueban 9.720 vectores y 65.536 codificaciones, incluyendo la respuesta del decodificador al deshabilitar la extensión. En total se incluyen cinco bancos de prueba.
+## Simulación y verificación
 
-En la simulación del procesador se utiliza una memoria de instrucciones de prueba. Para seguir el recorrido del resultado de una operación desde un registro del procesador hasta las salidas de un puerto digital se puede consultar la descripción de [RoSoC V7](https://github.com/Rosnnel/RoSoC), en la cual se integra este mismo núcleo con las memorias y los periféricos.
+En simulación se puede determinar en qué ciclo finaliza cada instrucción observando las señales de retiro `CommitValid` y `CommitValidSecond`. Cada una está acompañada de la dirección y la instrucción correspondiente a su vía. El [banco de doble emisión de RoSoC](https://github.com/Rosnnel/RoSoC/blob/main/tb/SoC/RoSoC_V7_DualIssueTB.v) permite observar el retiro de instrucciones por ambas vías al ejecutar un programa con las memorias conectadas al procesador.
 
-## Generación de una configuración y simulación
+En este repositorio se incluyen cinco bancos de prueba. Uno de ellos permite observar [cómo se completa una operación de multiplicación o división cuando hay un acceso anterior a memoria pendiente](tb/Core/MulDivBackpressureTB.v). La [prueba de la unidad aritmética de la extensión M](tb/Core/MulDivUnitTB.v) comprende 8.800 operaciones y 37 cancelaciones por reinicio. Para [Zbb](tb/Core/RV32ZbbUnitTB.v) se verifican 9.720 vectores y 65.536 codificaciones, incluyendo la respuesta del decodificador al deshabilitar la extensión.
 
-Se requieren Python 3.10 o posterior, Make e Icarus Verilog con `vvp`. Desde la raíz del repositorio se puede ejecutar la regresión completa con el siguiente comando.
+Para ejecutar las pruebas se requieren Python 3.10 o posterior, Make e Icarus Verilog con `vvp`. Desde la raíz del repositorio se ejecuta el siguiente comando.
 
 ```sh
 make verify
 ```
 
-En la salida se identifican los cinco bancos de prueba, la elaboración de los dieciséis perfiles y el resultado del programa que suma los enteros de 1 a 10 en la primera versión del procesador. Para realizar únicamente la simulación de los bancos se utiliza `make test` y para verificar la generación de los perfiles se utiliza `make matrix`. La elaboración de los perfiles permite comprobar las conexiones y los parámetros. La frecuencia máxima de operación depende de la implementación en la FPGA seleccionada.
+Con `make verify` se ejecutan los cinco bancos, se comprueban las conexiones y los parámetros de los dieciséis perfiles y se simula el [primer procesador RV32I](ejemplos/basic/README.md). Para realizar las dos primeras verificaciones por separado se utilizan `make test` y `make matrix`, respectivamente.
 
-Para generar por separado un procesador de dos vías con las tres extensiones habilitadas se utiliza el [archivo de selección](configs/rv32im_zba_zbb_dual.json).
+Para generar el procesador de dos vías con las tres extensiones habilitadas se utiliza el [perfil RV32IM con Zba y Zbb](configs/rv32im_zba_zbb_dual.json).
 
 ```sh
 python3 tools/configure.py configs/rv32im_zba_zbb_dual.json --output builds/ejemplo
 python3 tools/configure.py --verify builds/ejemplo
 ```
 
-El directorio de salida debe ser nuevo. En él se generan el módulo `RoSCoreConfigured.v`, la lista de fuentes, las opciones de compilación y el registro de la configuración. Al cambiar de perfil se debe utilizar otro directorio para conservar los resultados anteriores. El parámetro `EnableZbb` del módulo original vale cero por defecto. El perfil seleccionado habilita explícitamente esta extensión.
+Se debe indicar un directorio de salida nuevo. Allí se generan el módulo `RoSCoreConfigured.v`, la lista de fuentes, las opciones de compilación y el registro de la configuración. El parámetro `EnableZbb` del módulo original vale cero por defecto. El perfil del ejemplo lo habilita. La frecuencia máxima de operación se determina al implementar el circuito en la FPGA seleccionada.
 
-## Versiones y condiciones de uso
+## Versiones de RoSCore
 
-La [evolución de las versiones](HISTORIA.md) permite comparar las descripciones conservadas desde el primer RV32I. La etiqueta `v7.03` identifica la revisión configurable. El archivo [NUCLEO.sha256](NUCLEO.sha256) contiene las huellas de los catorce módulos del procesador y de la cabecera de eventos que comparten ambos repositorios. En macOS se pueden comprobar con `shasum -a 256 -c NUCLEO.sha256` y en Linux con `sha256sum -c NUCLEO.sha256`.
+En la [historia del procesador](HISTORIA.md) se pueden consultar las descripciones conservadas desde el primer RV32I hasta la versión configurable. La etiqueta `v7.03` identifica la revisión utilizada en [RoSoC](https://github.com/Rosnnel/RoSoC). Los catorce módulos y la cabecera de eventos que comparten ambos proyectos se pueden comprobar mediante [NUCLEO.sha256](NUCLEO.sha256), ejecutando `shasum -a 256 -c NUCLEO.sha256` en macOS o `sha256sum -c NUCLEO.sha256` en Linux.
 
-[Ejercicio del procesador básico](ejemplos/basic/README.md) · [Portafolio de proyectos](https://github.com/Rosnnel/Portafolio)
+[Portafolio de proyectos](https://github.com/Rosnnel/Portafolio)
 
 Diseño y desarrollo de Rosnnel Moncada. La [licencia de estudio individual](LICENSE) permite estudiar y modificar en privado el material propio de esta edición. La docencia institucional que requiera autorización se ofrece mediante licencia de pago. El uso comercial se acuerda por separado. Se respetan los permisos concedidos previamente y las condiciones de los módulos publicados de forma independiente.

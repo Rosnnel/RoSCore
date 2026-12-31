@@ -1,10 +1,10 @@
 # Evolución de RoSCore hasta la versión 7, revisión 03
 
-Para efectuar una suma mediante un programa se requiere un circuito que interprete la instrucción, seleccione los datos que se van a sumar y almacene el resultado. Estas funciones hacen parte del procesador. Al comparar dos versiones del mismo procesador se puede encontrar que, aunque ambas ejecutan la misma instrucción y obtienen el mismo resultado, la forma en que se distribuyen las operaciones entre los ciclos de reloj es diferente.
+RoSCore es un procesador RISC-V parametrizable y configurable que permite explorar la arquitectura de computadores. Esta cronología reúne las descripciones del procesador que permiten estudiar cómo se pasó de la ejecución de las instrucciones básicas de enteros de 32 bits a una arquitectura segmentada con dos vías de ejecución.
 
-El desarrollo de RoSCore se inició en agosto de 2025. La primera descripción que se conserva, de febrero de 2026, corresponde al procesador básico de enteros de 32 bits de RISC-V. En el [ejemplo de esta primera versión](ejemplos/basic/README.md) se puede seguir la ejecución de una suma que se repite en un programa. En las versiones segmentadas se puede estudiar además qué ocurre cuando la siguiente instrucción se empieza a procesar antes de finalizar la suma.
+Inicié el desarrollo de RoSCore en agosto de 2025. La primera copia que conservo corresponde a febrero de 2026. En el [ejemplo de BasicRV32I](ejemplos/basic/README.md) se puede observar cómo se seleccionan los operandos y se escribe el resultado de una suma. En las versiones posteriores se puede seguir también la ejecución de las instrucciones que requieren ese resultado.
 
-En la tabla se indican las fechas de las copias conservadas y la referencia que se utilizó para comparar cada una de ellas. La columna de archivos RTL corresponde a las descripciones de los circuitos del núcleo. Algunas de las primeras copias son parciales. Las pruebas de la [versión configurable](README.md) corresponden a la revisión 03 de V7.
+La tabla identifica cada revisión por la fecha de la copia disponible. En la última columna se indica la referencia con la que se compararon las descripciones del núcleo. Las primeras copias son parciales. Los procedimientos de simulación actuales corresponden a [RoSCore V7.03](README.md).
 
 | Fecha de la copia | Etapa | Archivos RTL | Referencia anterior |
 |---|---|---:|---|
@@ -29,13 +29,13 @@ En la tabla se indican las fechas de las copias conservadas y la referencia que 
 | 2026-11-11 | [V7 · Base configurable](https://github.com/Rosnnel/RoSCore/tree/historia/v7-dse) | 13 | [v7-02](https://github.com/Rosnnel/RoSCore/tree/historia/v7-02) |
 | 2026-11-11 | [V7 03 · Zbb](https://github.com/Rosnnel/RoSCore/tree/historia/v7-03) | 15 | [v7-dse](https://github.com/Rosnnel/RoSCore/tree/historia/v7-dse) |
 
-## Lectura del historial
+## Cambios en la arquitectura y en el conjunto de instrucciones
 
-Al comparar las revisiones 00 y 00A de la versión 7 se puede estudiar el paso de una a dos vías de ejecución. En este caso cambia la cantidad de instrucciones que pueden iniciar su ejecución en un mismo ciclo. Al comparar la revisión 00C con la 01 se observa otro tipo de cambio. La incorporación de la unidad de multiplicación y división amplía el conjunto de operaciones que se pueden especificar en el programa.
+La comparación de las revisiones 00 y 00A de V7 permite identificar los circuitos que se incorporaron para poder emitir dos instrucciones en un ciclo. En ambas se utilizó RV32I. Al comparar la revisión 00C con la 01 se observa, en cambio, la incorporación de las operaciones de multiplicación y división al conjunto de instrucciones.
 
-Las versiones que aparecen en fechas consecutivas pueden corresponder a desarrollos diferentes. Por ejemplo, para la variante de procesamiento digital de señales (V1 DSP) se tomó como referencia V1. La última columna permite identificar estas relaciones aun cuando se hayan realizado otros cambios entre las dos fechas.
+La referencia anterior depende de la variante que se haya tomado como punto de partida. Por ejemplo, para la versión destinada al procesamiento digital de señales (V1 DSP) se partió de V1. Por esta razón, la fecha más próxima en la tabla no siempre corresponde al origen de una variante.
 
-Para examinar las modificaciones en la unidad de multiplicación y división y posteriormente en las unidades de manipulación de bits se pueden comparar los archivos del procesador mediante los siguientes comandos.
+Los dos primeros comandos permiten consultar los cambios en los archivos del procesador al incorporar la extensión M y, posteriormente, la extensión Zbb.
 
 ```sh
 git diff --stat historia/v7-00C historia/v7-01 -- rtl/Core

@@ -1,10 +1,12 @@
-# RoSCore · El primer RV32I
+# RoSCore · BasicRV32I
 
-Al sumar los números enteros de 1 a 10 se puede iniciar el cálculo con el número 10, adicionarle 9 al resultado y continuar de esta forma hasta adicionar 1. En cada paso se realizan las mismas operaciones. Se suma un número al resultado acumulado, se disminuye en una unidad el número que se va a sumar y se determina si se debe repetir el procedimiento.
+BasicRV32I es la primera descripción que se conserva del procesador RoSCore. Permite estudiar la ejecución de un programa en lenguaje ensamblador a partir de la conexión entre la memoria de instrucciones, el banco de registros, la unidad aritmética y lógica y el circuito que determina la dirección de la siguiente instrucción.
 
-Para realizar este cálculo en un sistema digital se puede utilizar un procesador, es decir, un circuito que interpreta y ejecuta las instrucciones almacenadas en una memoria. La posibilidad de cambiar la dirección de la siguiente instrucción permite repetir una parte del programa tantas veces como sea necesario. De esta manera, en el [programa del ejemplo](sim/suma.mem) se utiliza una sola instrucción de suma para efectuar las diez adiciones.
+En esta versión se puede observar cómo cambia el contenido de un registro al ejecutar varias veces una misma instrucción. Para ello se incluyó un [programa de seis instrucciones](sim/suma.mem) que permite obtener la suma de los números enteros de 1 a 10.
 
-En la primera descripción de [RoSCore](rtl/BasicRV32I.v) se utilizaron instrucciones del conjunto básico de enteros de 32 bits de RISC-V, denominado RV32I. En la figura se puede seguir el recorrido del resultado de la suma hasta el banco de registros y el de la dirección de la próxima instrucción hasta el contador de programa (PC).
+## Organización del procesador
+
+En la figura se muestran dos recorridos del [procesador básico](rtl/BasicRV32I.v). En el primero, el resultado de la operación aritmética se almacena en un registro. En el segundo, el resultado de una comparación determina la dirección que se va a cargar en el contador de programa (PC) para leer la siguiente instrucción de la [memoria](rtl/InstructionMemory.v).
 
 ```mermaid
 flowchart LR
@@ -22,19 +24,21 @@ flowchart LR
 
 ## Ejecución del programa
 
-Las dos primeras instrucciones inicializan en cero el registro `x10`, en el cual se va a conservar la suma, y en diez el registro `x1`, que contiene el número que se va a adicionar. Al ejecutar `add x10, x10, x1` se leen ambos datos del [banco de registros](rtl/RegisterBank.v) y la [unidad aritmética y lógica](rtl/ALU.v) realiza la suma. Como el registro de destino es también `x10`, el resultado reemplaza al valor que se tenía al iniciar la operación.
+Inicialmente se escribe cero en `x10` y diez en `x1`. Al ejecutar `add x10, x10, x1`, el [banco de registros](rtl/RegisterBank.v) suministra estos dos valores a la [unidad aritmética y lógica](rtl/ALU.v). Como el registro de destino de la instrucción es `x10`, al finalizar la operación se reemplaza el valor inicial por el resultado de la suma.
 
-A continuación se disminuye en una unidad el contenido de `x1`. Mientras su valor sea diferente de cero, la instrucción de salto condicional `bne` hace que se lea nuevamente la instrucción de suma. Por esta razón, al finalizar la primera iteración se tienen 10 y 9 en los registros `x10` y `x1`, respectivamente. Al finalizar la segunda se tienen 19 y 8.
+La siguiente instrucción disminuye en una unidad el contenido de `x1`. Mientras este sea diferente de cero, la instrucción de salto condicional `bne` permite regresar a la suma. De esta manera, en la primera iteración se suman 0 y 10, en la segunda 10 y 9, en la tercera 19 y 8, y así sucesivamente hasta adicionar la unidad.
 
-Cuando se adiciona el último número, `x10` toma el valor 55 y al decrementar `x1` se obtiene cero. En este caso se continúa con la instrucción ubicada en la dirección `0x14`. Esta instrucción realiza un salto a su propia dirección, de manera que se conserva el resultado para su observación.
+Al terminar la última iteración, `x10` contiene 55 y `x1` contiene cero. El programa continúa en la dirección `0x14`, donde se encuentra una instrucción que salta a su propia dirección. Esto permite conservar el resultado para su observación.
 
-## Simulación de la suma
+## Simulación
 
-Desde esta carpeta se ejecuta `make test` con Make e Icarus Verilog instalados. El [banco de pruebas](sim/DemoTB.sv) comprueba el resultado almacenado en `x10` y la dirección final del programa. Si se cumplen ambas condiciones se obtiene `PASS RV32I x10=55`.
+El [banco de pruebas](sim/DemoTB.sv) verifica el contenido de `x10` y la dirección final del programa. Con Make e Icarus Verilog instalados, al ejecutar `make test` desde esta carpeta se debe obtener `PASS RV32I x10=55`.
 
-Para observar cómo cambia el número de iteraciones se puede sustituir la palabra `00a00093` por `00500093` en una copia del programa. De esta manera se inicializa el contador en cinco y se obtiene la suma de los enteros de 1 a 5. Al simular esta variante se debe cambiar de 55 a 15 el valor de comparación en el banco de pruebas y ajustar el mensaje que presenta el resultado.
+El número de iteraciones se puede cambiar modificando únicamente la instrucción que inicializa `x1`. Si en una copia del programa se reemplaza `00a00093` por `00500093`, el contador se inicia en cinco y el resultado es 15. Para comprobar esta variante se debe actualizar tanto la comparación como el mensaje del banco de pruebas.
 
-## Historia del proyecto
+La memoria de instrucciones recibe los diez bits menos significativos del PC. Las seis instrucciones se encuentran en ese intervalo de direcciones. La simulación comprueba la ejecución de este programa. La validación del conjunto completo de instrucciones y la comprobación de la RAM en la tarjeta requieren pruebas adicionales.
+
+## Versiones del procesador
 
 | Fecha | Hito |
 |---|---|
@@ -43,6 +47,6 @@ Para observar cómo cambia el número de iteraciones se puede sustituir la palab
 | Abril de 2026 | Integración con E/S mapeada en memoria y primera versión numerada de [RoSoC](https://github.com/Rosnnel/RoSoC). |
 | Septiembre de 2026 | Desarrollo de la segmentación en cuatro etapas. |
 
-Esta prueba permite verificar las operaciones utilizadas en el programa. La [memoria de instrucciones](rtl/InstructionMemory.v) recibe los diez bits menos significativos del contador de programa y las seis instrucciones se encuentran dentro de ese intervalo de direcciones. La comprobación del conjunto completo de instrucciones y la validación del acceso a la memoria de datos en la tarjeta requieren pruebas adicionales.
+[Historia de RoSCore](../../HISTORIA.md) · [RoSCore V7.03](../../README.md)
 
 Diseño de Rosnnel Moncada. [Estudio personal gratuito y condiciones de uso](../../LICENSE). Docencia institucional sujeta a autorización de pago y permisos comerciales por separado.
